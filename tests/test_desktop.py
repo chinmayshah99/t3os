@@ -192,11 +192,11 @@ class SpaceDaemonTests(unittest.TestCase):
 
         self.mocks["subprocess"].run.side_effect = run
         spaces = self.space.Spaces()
-        with mock.patch.object(self.space, "listens", lambda n: n == 2):
-            spaces.share()
+        self.space.listens = lambda n: n == 2
+        spaces.share()
         self.assertEqual(list(shared), ["5912", "5913", "5999"])
         shared.clear()
-        self.enterContext(mock.patch.object(self.space, "listens", return_value=False))
+        self.space.listens = lambda n: False
         first, second = spaces.create("Claude"), spaces.create("Codex")
         self.assertEqual(sorted(shared), [str(self.space.port(n)) for n in (first, second)])
         works = False
