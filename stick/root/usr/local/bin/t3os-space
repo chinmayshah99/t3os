@@ -185,14 +185,19 @@ def on_display(n: int, key: str = "", kept: bool = False) -> dict[int, str]:
                 if f"/t3os-space-{n}.slice/" in f.read():
                     continue
             agent = pid
-            while agent in envs and name(agent) not in AGENTS:
-                agent = stat(agent)[0]
-            # `timeout` would pass the signal on to an agent, and it ends with its command anyway.
+            try:
+                while agent in envs and name(agent) not in AGENTS:
+                    agent = stat(agent)[0]
+            except OSError:  # a parent ended just now, so pid has no agent above it any more
+                agent = 0
+            # `timeout` passes the signal on, maybe to an agent, and it ends with its command anyway.
             if not kept and (name(pid) in (TMUX, "timeout") or not want.isdisjoint(envs.get(agent, ()))):
                 continue
             parent, found[pid] = stat(pid)
             while mark and not mark.isdisjoint(envs.get(parent, ())) and name(parent) not in AGENTS | {TMUX}:
-                grand, found[parent] = stat(parent)
+                grand, started = stat(parent)
+                if name(parent) != "timeout":
+                    found[parent] = started
                 parent = grand
         except OSError:
             continue
@@ -244,9 +249,13 @@ def sweep(n: int, key: str = "") -> None:
 def taken(n: int) -> bool:
     """Something else uses n: an X server, a program on its port, or an agent that outlived
     the last screen n, whose apps would open here."""
-    with socket.socket() as probe:
-        return (os.path.exists(f"/tmp/.X11-unix/X{100 + n}") or not probe.connect_ex(("127.0.0.1", port(n)))
-                or bool(on_display(n, kept=True)))
+    try:
+        with socket.socket() as probe:
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)  # only a listener counts
+            probe.bind(("127.0.0.1", port(n)))
+    except OSError:
+        return True
+    return os.path.exists(f"/tmp/.X11-unix/X{100 + n}") or bool(on_display(n, kept=True))
 
 
 class Spaces:

@@ -170,7 +170,7 @@ class SpaceDaemonTests(unittest.TestCase):
         self.mocks["on_display"].side_effect = lambda n, kept: {4242: "7"} if n == 2 else {}
         with socket.create_server(("127.0.0.1", 0)) as program:
             ports = {1: program.getsockname()[1]}
-            with mock.patch.object(self.space, "port", lambda n: ports.get(n, 1)):  # nothing listens on port 1
+            with mock.patch.object(self.space, "port", lambda n: ports.get(n, 0)):  # 0: any free port
                 self.assertEqual(self.space.Spaces().create("Claude"), 3)
 
     def test_the_tailnet_gets_the_open_screens_and_no_others(self):
