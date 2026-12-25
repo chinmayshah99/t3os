@@ -288,11 +288,12 @@ class Spaces:
         self.shared.add(n)
         self.share()
         if re.fullmatch(r"[A-Za-z0-9-]{1,64}", key):
-            self.keys[n] = key
-            os.makedirs(BY_KEY, mode=0o700, exist_ok=True)
-            with open(f"{BY_KEY}/.{key}", "w") as f:
-                f.write(display(n) + "\n")
-            os.replace(f"{BY_KEY}/.{key}", f"{BY_KEY}/{key}")
+            with self.lock:  # another screen of the session can open or close now
+                self.keys[n] = key
+                os.makedirs(BY_KEY, mode=0o700, exist_ok=True)
+                with open(f"{BY_KEY}/.{key}", "w") as f:
+                    f.write(display(n) + "\n")
+                os.replace(f"{BY_KEY}/.{key}", f"{BY_KEY}/{key}")
 
     def share(self) -> None:
         """Makes `tailscale serve` match the open screens. The next call repeats what fails."""
@@ -313,7 +314,7 @@ class Spaces:
         # of the same session keeps the file.
         key = self.keys.pop(n, "")
         if key:
-            with contextlib.suppress(FileNotFoundError), open(f"{BY_KEY}/{key}") as f:
+            with self.lock, contextlib.suppress(FileNotFoundError), open(f"{BY_KEY}/{key}") as f:
                 if f.read() == f"{display(n)}\n":
                     os.remove(f.name)
         # Before the X server and before n is free, so a new space never gets them.
