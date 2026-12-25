@@ -135,6 +135,15 @@ class SpaceDaemonTests(unittest.TestCase):
         self.mocks["subprocess"].run.return_value.stdout = ""
         self.addCleanup(mocks.stop)
 
+    def test_a_folder_in_tmp_from_another_account_is_refused(self):
+        self.space.own_dir()
+        with mock.patch("os.getuid", return_value=os.getuid() + 1), self.assertRaises(SystemExit):
+            self.space.own_dir()
+        # Another account can also link the name to a folder of this user.
+        (self.home / "link").symlink_to(self.home)
+        with mock.patch.object(self.space, "DIR", str(self.home / "link")), self.assertRaises(SystemExit):
+            self.space.own_dir()
+
     def test_a_screen_that_fails_to_start_frees_its_number(self):
         spaces = self.space.Spaces()
         self.mocks["in_space"].side_effect = [None, OSError("systemd is busy")] * (self.space.MAX + 1)
