@@ -1,0 +1,25 @@
+name: t3os
+services:
+  box:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: t3os-box
+    hostname: t3os
+    shm_size: 2gb
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3773:3773" # T3 Code
+      - "127.0.0.1:5999:5999" # agent screen (VNC)
+    volumes:
+      - code:/home/user/Code
+      - claude:/home/user/.claude
+      - codex:/home/user/.codex
+      - config:/home/user/.config
+      - t3:/home/user/.t3/userdata
+volumes:
+  code:
+  claude:
+  codex:
+  config:
+  t3:
