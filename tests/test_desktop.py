@@ -175,7 +175,8 @@ class SpaceDaemonTests(unittest.TestCase):
 
     def test_the_tailnet_gets_the_open_screens_and_no_others(self):
         shared = {"5911": {"TCPForward": "localhost:5911"},  # from a daemon that crashed
-                  "5912": {"TCPForward": "192.0.2.2:80"}, "5999": {"TCPForward": "localhost:5999"}}
+                  "5912": {"TCPForward": "localhost:5912"},  # a program of the user
+                  "5913": {"TCPForward": "192.0.2.2:80"}, "5999": {"TCPForward": "localhost:5999"}}
         works = True
 
         def run(cmd, **_):
@@ -191,9 +192,11 @@ class SpaceDaemonTests(unittest.TestCase):
 
         self.mocks["subprocess"].run.side_effect = run
         spaces = self.space.Spaces()
-        spaces.share()
-        self.assertEqual(list(shared), ["5912", "5999"])
+        with mock.patch.object(self.space, "listens", lambda n: n == 2):
+            spaces.share()
+        self.assertEqual(list(shared), ["5912", "5913", "5999"])
         shared.clear()
+        self.enterContext(mock.patch.object(self.space, "listens", return_value=False))
         first, second = spaces.create("Claude"), spaces.create("Codex")
         self.assertEqual(sorted(shared), [str(self.space.port(n)) for n in (first, second)])
         works = False

@@ -246,16 +246,21 @@ def sweep(n: int, key: str = "") -> None:
         time.sleep(0.1)
 
 
+def listens(n: int) -> bool:
+    """A screen or another program uses the port of screen n."""
+    with socket.socket() as probe:
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)  # only a listener counts
+        try:
+            probe.bind(("127.0.0.1", port(n)))
+        except OSError:
+            return True
+    return False
+
+
 def taken(n: int) -> bool:
     """Something else uses n: an X server, a program on its port, or an agent that outlived
     the last screen n, whose apps would open here."""
-    try:
-        with socket.socket() as probe:
-            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)  # only a listener counts
-            probe.bind(("127.0.0.1", port(n)))
-    except OSError:
-        return True
-    return os.path.exists(f"/tmp/.X11-unix/X{100 + n}") or bool(on_display(n, kept=True))
+    return listens(n) or os.path.exists(f"/tmp/.X11-unix/X{100 + n}") or bool(on_display(n, kept=True))
 
 
 class Spaces:
@@ -315,7 +320,7 @@ class Spaces:
                 on = ports.get(str(port(n)), {}).get("TCPForward") == f"localhost:{port(n)}"
                 if n in self.shared and not on:
                     tailscale_serve("--bg", "--tcp", str(port(n)), f"tcp://localhost:{port(n)}")
-                elif on and n not in self.shared:
+                elif on and n not in self.shared and not listens(n):  # else the user shares a program
                     tailscale_serve(f"--tcp={port(n)}", "off")
 
     def destroy(self, n: int) -> None:
