@@ -1,0 +1,4 @@
+#!/bin/sh
+# Chrome's own sandbox needs user namespaces, which Docker blocks by default.
+# The container stays confined, so Chrome runs without its sandbox.
+exec /usr/bin/google-chrome-stable --no-sandbox "$@"
